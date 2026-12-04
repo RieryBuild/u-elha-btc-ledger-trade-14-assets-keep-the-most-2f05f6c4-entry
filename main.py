@@ -246,7 +246,13 @@ class Bot:
         guard = eq < self.equity_peak * (1.0 - self.p["guard_pct"])
         if guard:
             self.guard_until = self.step + self.p["guard_cooldown"]
-            self.equity_peak = eq
+            # Reset the peak only once flat: the protocol allows one
+            # decision per line, so the other assets sell on their own
+            # lines. Resetting here would disarm the guard after the
+            # first sale and leave the rest invested (v4 bug: the
+            # strategy says "liquidate everything").
+            if not any(s.qty > 0 for s in self.assets.values()):
+                self.equity_peak = eq
         if st.qty > 0 and guard:
             st.pending = ("sell", st.qty, t)
             st.cooldown_until = self.step + self.p["exit_cooldown"]
